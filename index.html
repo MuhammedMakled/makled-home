@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="مصاريف البيت" />
+  <title>مصاريف البيت الذكي | النسخة المشتركة</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Cairo', sans-serif; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { background: #f1f5f9; color: #0f172a; margin: 0; padding-bottom: 90px; }
+    .card { background: #ffffff; border-radius: 16px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05); border: 1px solid #e2e8f0; }
+    .btn-primary { background: linear-gradient(135deg, #1e3a8a, #0f766e); color: #fff; transition: transform 0.12s ease; }
+    .btn-primary:active { transform: scale(0.98); }
+    input, select { font-size: 16px !important; } /* Prevents iOS auto-zoom on focus */
+    .tab-active { color: #0f766e; font-weight: 800; border-top: 3px solid #0f766e; background: #f0fdfa; }
+    .badge-sync-ok { background: #dcfce7; color: #166534; }
+    .badge-sync-local { background: #fef3c7; color: #92400e; }
+    .badge-sync-wait { background: #e0f2fe; color: #075985; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Header -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-3xl mx-auto px-4 py-3">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h1 class="text-lg font-extrabold flex items-center gap-2">
+            <span>🏠 مصاريف البيت</span>
+            <span id="syncStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full font-bold badge-sync-local">حفظ محلي</span>
+          </h1>
+          <p id="userSubtitle" class="text-xs text-slate-300 mt-0.5">ابدأ من ديسمبر 2026 حتى 2030+ بمرونة كاملة</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="syncNow(true)" title="تحديث البيانات الآن" class="bg-slate-800 hover:bg-slate-700 text-xs px-3 py-2 rounded-xl border border-slate-700 font-bold">
+            🔄 مزامنة
+          </button>
+          <button onclick="openSetupModal()" class="bg-teal-600 hover:bg-teal-500 text-xs px-3 py-2 rounded-xl font-bold">
+            ⚙️ الربط
+          </button>
+        </div>
+      </div>
+
+      <!-- Month / Year Timeline Selector -->
+      <div class="mt-3 flex items-center gap-2 bg-slate-800/90 p-2 rounded-xl border border-slate-700">
+        <span class="text-xs text-slate-300 font-semibold whitespace-nowrap">📅 الشهر:</span>
+        <select id="activeMonthSelect" onchange="onTimelineChange()" class="bg-slate-900 text-white text-sm rounded-lg px-2.5 py-1.5 border border-slate-600 flex-1 font-bold"></select>
+        <select id="activeYearSelect" onchange="onTimelineChange()" class="bg-slate-900 text-white text-sm rounded-lg px-2.5 py-1.5 border border-slate-600 w-24 font-bold"></select>
+        <button onclick="addNextYear()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-2.5 py-1.5 rounded-lg font-bold whitespace-nowrap">
+          + سنة <span id="nextYearBtnLabel">2031</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-3xl mx-auto px-3 pt-4 space-y-4">
+
+    <!-- Cloud Setup Alert Banner (if not linked yet) -->
+    <div id="cloudBanner" class="bg-amber-50 border border-amber-300 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+      <div class="text-xs text-amber-900 leading-relaxed">
+        <strong>💡 تنبيه المشاركة مع الزوجة:</strong> التطبيق يحفظ حالياً على جهازك فقط. اضغط <strong>"إعداد الربط السحابي"</strong> لوضع رابط Google Sheet الخاص بكما لتعمل المزامنة المشتركة مجاناً للأبد.
+      </div>
+      <button onclick="openSetupModal()" class="bg-amber-600 text-white text-xs font-bold px-3 py-2 rounded-xl whitespace-nowrap">
+        إعداد الربط
+      </button>
+    </div>
+
+    <!-- TAB 1: ADD EXPENSE + RECENT -->
+    <section id="tab-add" class="space-y-4">
+      <!-- Quick Summary Strip for Current Month -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="card p-3 text-center">
+          <div class="text-[11px] text-slate-500 font-semibold">صرف الشهر المختار</div>
+          <div id="quickTotalMonth" class="text-base font-extrabold text-slate-900 mt-0.5">0.00</div>
+        </div>
+        <div class="card p-3 text-center bg-amber-50/50 border-amber-200">
+          <div class="text-[11px] text-amber-800 font-semibold">🛵 توصيل الشهر</div>
+          <div id="quickDeliveryMonth" class="text-base font-extrabold text-amber-700 mt-0.5">0.00</div>
+        </div>
+        <div class="card p-3 text-center">
+          <div class="text-[11px] text-slate-500 font-semibold">عدد العمليات</div>
+          <div id="quickCountMonth" class="text-base font-extrabold text-teal-700 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <!-- Entry Form -->
+      <div class="card p-4 space-y-3.5">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <h2 class="font-extrabold text-base text-slate-800">➕ تسجيل مصروف جديد</h2>
+          <span id="activePeriodBadge" class="text-xs bg-teal-50 text-teal-800 px-2.5 py-1 rounded-lg font-bold"></span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">التاريخ</label>
+            <input type="date" id="inpDate" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">التصنيف (البند)</label>
+            <select id="inpCategory" onchange="onCategoryChange()" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 bg-amber-50/40 font-semibold focus:outline-none focus:ring-2 focus:ring-teal-600"></select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">اسم المنتج / البيان (يدوي)</label>
+          <input type="text" id="inpProduct" placeholder="مثال: تفاح أحمر، طماطم، فاتورة نت، جبنة رومي..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-teal-600" />
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">الوحدة (تلقائي/مرن)</label>
+            <select id="inpUnit" onchange="recalcLiveUnitPrice()" class="w-full rounded-xl border border-slate-300 px-2.5 py-2.5 bg-slate-100 font-bold text-slate-700">
+              <option value="كجم">كجم</option>
+              <option value="جرام">جرام</option>
+              <option value="لتر / عبوة">لتر / عبوة</option>
+              <option value="عبوة">عبوة</option>
+              <option value="عدد">عدد</option>
+              <option value="فاتورة">فاتورة</option>
+              <option value="باقة">باقة</option>
+              <option value="طلب">طلب</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">الكمية المشتراة</label>
+            <input type="number" step="any" id="inpQty" value="1" oninput="recalcLiveUnitPrice()" placeholder="مثال: 2.5" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-center font-bold focus:outline-none focus:ring-2 focus:ring-teal-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">إجمالي المدفوع</label>
+            <input type="number" step="any" id="inpTotal" oninput="recalcLiveUnitPrice()" placeholder="0.00" class="w-full rounded-xl border border-teal-500 bg-teal-50/30 px-3 py-2.5 text-center font-extrabold text-teal-900 focus:outline-none focus:ring-2 focus:ring-teal-600" />
+          </div>
+        </div>
+
+        <!-- Live Calculated Price per KG / Unit Box -->
+        <div class="bg-slate-900 text-white rounded-xl p-3 flex items-center justify-between">
+          <div>
+            <div id="unitPriceLabel" class="text-xs text-slate-300">سعر الكيلو / الوحدة المحسوب تلقائياً:</div>
+            <div id="unitPriceHint" class="text-[11px] text-teal-300 mt-0.5">اكتب الكمية والإجمالي ليظهر السعر فوراً</div>
+          </div>
+          <div id="liveUnitPriceVal" class="text-xl font-extrabold text-teal-400">0.00</div>
+        </div>
+
+        <!-- Optional Quick Delivery Fee + Store Note -->
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+            <label class="block text-[11px] font-bold text-amber-900 mb-1">🛵 توصيل مع هذا الطلب؟ (اختياري)</label>
+            <input type="number" step="any" id="inpExtraDelivery" placeholder="0 = بدون توصيل" class="w-full rounded-lg border border-amber-300 px-2.5 py-1.5 text-sm bg-white font-bold" />
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">المتجر / ملاحظة (اختياري)</label>
+            <input type="text" id="inpNote" placeholder="مثال: سوبر ماركت / جزارة" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white" />
+          </div>
+        </div>
+
+        <button onclick="saveExpenseEntry()" class="w-full btn-primary py-3.5 rounded-xl font-extrabold text-base shadow-md">
+          ✅ حفظ المصروف الآن
+        </button>
+      </div>
+
+      <!-- Recent 5 Transactions in Selected Month -->
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-extrabold text-sm text-slate-800">🕒 آخر العمليات المسجلة بالشهر المختار</h3>
+          <button onclick="switchTab('log')" class="text-xs text-teal-700 font-bold">عرض الكل ←</button>
+        </div>
+        <div id="recentListContainer" class="space-y-2 text-sm"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ANALYTICS & MONTH COMPARISON -->
+    <section id="tab-analytics" class="hidden space-y-4">
+      <!-- KPI Grid -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="card p-3.5 border-r-4 border-r-blue-800">
+          <div class="text-xs text-slate-500 font-bold">💰 إجمالي مصاريف الشهر</div>
+          <div id="kpiTotalSpent" class="text-xl font-extrabold text-slate-900 mt-1">0.00</div>
+          <div id="kpiMoMChange" class="text-xs font-bold mt-1 text-slate-500">-</div>
+        </div>
+        <div class="card p-3.5 border-r-4 border-r-teal-600">
+          <div class="text-xs text-slate-500 font-bold">🔥 أعلى بند صرفاً بالشهر</div>
+          <div id="kpiTopCategory" class="text-base font-extrabold text-teal-800 mt-1 truncate">-</div>
+          <div id="kpiTopCategoryVal" class="text-xs font-bold text-slate-500 mt-1">0.00</div>
+        </div>
+        <div class="card p-3.5 border-r-4 border-r-amber-600 bg-amber-50/40">
+          <div class="text-xs text-amber-900 font-bold">🛵 إجمالي التوصيل بالشهر</div>
+          <div id="kpiDeliveryTotal" class="text-xl font-extrabold text-amber-800 mt-1">0.00</div>
+          <div id="kpiDeliveryCount" class="text-xs font-bold text-amber-700 mt-1">0 طلبات</div>
+        </div>
+        <div class="card p-3.5 border-r-4 border-r-indigo-600">
+          <div class="text-xs text-slate-500 font-bold">🌐 الفواتير والباقات والمرافق</div>
+          <div id="kpiBillsTotal" class="text-xl font-extrabold text-indigo-900 mt-1">0.00</div>
+          <div id="kpiByPartner" class="text-[11px] font-bold text-slate-500 mt-1">-</div>
+        </div>
+      </div>
+
+      <!-- Category Breakdown with Bars -->
+      <div class="card p-4">
+        <h3 class="font-extrabold text-sm text-slate-800 mb-3">📊 ترتيب البنود الأعلى استهلاكاً بالشهر المختار</h3>
+        <div id="categoryBreakdownList" class="space-y-3"></div>
+      </div>
+
+      <!-- Month vs Any Month Comparator -->
+      <div class="card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+          <h3 class="font-extrabold text-sm text-slate-800">⚖️ مقارنة الشهر المختار مع شهر آخر</h3>
+          <div class="flex items-center gap-1.5">
+            <select id="compMonthSelect" onchange="renderAnalytics()" class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 font-bold bg-slate-50"></select>
+            <select id="compYearSelect" onchange="renderAnalytics()" class="text-xs border border-slate-300 rounded-lg px-2 py-1.5 font-bold bg-slate-50"></select>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-right">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700">
+                <th class="p-2 rounded-r-lg">البند</th>
+                <th class="p-2 text-center">الشهر الحالي</th>
+                <th class="p-2 text-center">شهر المقارنة</th>
+                <th class="p-2 text-center rounded-l-lg">الفرق</th>
+              </tr>
+            </thead>
+            <tbody id="comparisonTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Product Unit Price Radar -->
+      <div class="card p-4 space-y-3">
+        <h3 class="font-extrabold text-sm text-slate-800">🏷️ رادار أسعار الكيلو والسلع (متوسط وأقل وأعلى سعر)</h3>
+        <input type="text" id="radarSearch" oninput="renderProductRadar()" placeholder="ابحث عن سلعة (مثل: تفاح، لحمة، جبنة)..." class="w-full text-xs border border-slate-300 rounded-xl px-3 py-2" />
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-right">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700">
+                <th class="p-2">المنتج</th>
+                <th class="p-2 text-center">مرات الشراء</th>
+                <th class="p-2 text-center">إجمالي الكمية</th>
+                <th class="p-2 text-center">متوسط الكيلو/الوحدة</th>
+                <th class="p-2 text-center">أعلى سعر</th>
+              </tr>
+            </thead>
+            <tbody id="productRadarBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: FULL LOG & FILTER -->
+    <section id="tab-log" class="hidden space-y-3">
+      <div class="card p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="font-extrabold text-sm text-slate-800">📋 سجل مصاريف الشهر المختار</h3>
+          <button onclick="exportCSV()" class="bg-emerald-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold">
+            📥 تصدير Excel (CSV)
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input type="text" id="logSearchInput" oninput="renderFullLog()" placeholder="🔍 بحث باسم المنتج أو الملاحظة..." class="text-xs border border-slate-300 rounded-xl px-3 py-2" />
+          <select id="logCatFilter" onchange="renderFullLog()" class="text-xs border border-slate-300 rounded-xl px-2.5 py-2 font-bold bg-slate-50"></select>
+        </div>
+        <div id="filteredSummaryBar" class="bg-slate-100 rounded-xl p-2.5 flex justify-between text-xs font-bold text-slate-700"></div>
+      </div>
+
+      <div id="fullLogContainer" class="space-y-2"></div>
+    </section>
+
+    <!-- TAB 4: SETTINGS & CUSTOM CATEGORIES -->
+    <section id="tab-settings" class="hidden space-y-4">
+      <div class="card p-4 space-y-3">
+        <h3 class="font-extrabold text-sm text-slate-800">👨‍👩‍👧 إعدادات الزوجين والمزامنة السحابية</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          يمكنك تعديل اسمك، دورك (الزوج / الزوجة)، أو رابط Google Apps Script الخاص بملف جوجل شيت المشترك في أي وقت.
+        </p>
+        <button onclick="openSetupModal()" class="w-full bg-teal-700 text-white py-2.5 rounded-xl font-bold text-sm">
+          ⚙️ فتح نافذة إعداد الربط السحابي والهوية
+        </button>
+      </div>
+
+      <div class="card p-4 space-y-3">
+        <h3 class="font-extrabold text-sm text-slate-800">🗂️ إضافة تصنيف (بند) جديد للقائمة</h3>
+        <div class="grid grid-cols-3 gap-2">
+          <input type="text" id="newCatName" placeholder="اسم البند الجديد..." class="col-span-2 text-xs border border-slate-300 rounded-xl px-3 py-2.5" />
+          <select id="newCatUnit" class="text-xs border border-slate-300 rounded-xl px-2 py-2.5 font-bold bg-slate-50">
+            <option value="كجم">كجم</option>
+            <option value="جرام">جرام</option>
+            <option value="لتر / عبوة">لتر / عبوة</option>
+            <option value="عبوة">عبوة</option>
+            <option value="عدد">عدد</option>
+            <option value="فاتورة">فاتورة</option>
+            <option value="باقة">باقة</option>
+            <option value="طلب">طلب</option>
+          </select>
+        </div>
+        <button onclick="addCustomCategory()" class="w-full bg-slate-800 text-white py-2.5 rounded-xl font-bold text-xs">
+          + حفظ البند الجديد في القائمة
+        </button>
+        <div id="categoriesTagsList" class="flex flex-wrap gap-1.5 pt-2"></div>
+      </div>
+
+      <div class="card p-4 space-y-3">
+        <h3 class="font-extrabold text-sm text-slate-800">💾 النسخ الاحتياطي وإدارة البيانات</h3>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="exportCSV()" class="bg-emerald-700 text-white py-2.5 rounded-xl font-bold text-xs">
+            📥 تنزيل ملف Excel شامل
+          </button>
+          <button onclick="loadDemoData()" class="bg-indigo-600 text-white py-2.5 rounded-xl font-bold text-xs">
+            🧪 تحميل بيانات تجريبية (12/2026)
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Mobile Navigation -->
+  <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 shadow-lg">
+    <div class="max-w-3xl mx-auto grid grid-cols-4 text-center">
+      <button id="nav-add" onclick="switchTab('add')" class="py-2.5 flex flex-col items-center gap-0.5 text-xs tab-active">
+        <span class="text-lg">➕</span>
+        <span>تسجيل</span>
+      </button>
+      <button id="nav-analytics" onclick="switchTab('analytics')" class="py-2.5 flex flex-col items-center gap-0.5 text-xs text-slate-500">
+        <span class="text-lg">📊</span>
+        <span>التحليلات</span>
+      </button>
+      <button id="nav-log" onclick="switchTab('log')" class="py-2.5 flex flex-col items-center gap-0.5 text-xs text-slate-500">
+        <span class="text-lg">📋</span>
+        <span>السجل</span>
+      </button>
+      <button id="nav-settings" onclick="switchTab('settings')" class="py-2.5 flex flex-col items-center gap-0.5 text-xs text-slate-500">
+        <span class="text-lg">⚙️</span>
+        <span>الإعدادات</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Cloud Sync & User Identity Modal -->
+  <div id="setupModal" class="fixed inset-0 bg-slate-900/70 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 class="font-extrabold text-base text-slate-900">🔗 إعداد الهوية والربط السحابي المشترك</h3>
+        <button onclick="closeSetupModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">اسمك على هذا الموبايل</label>
+            <input type="text" id="cfgUserName" placeholder="مثال: أحمد / سارة" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">المستخدم</label>
+            <select id="cfgUserRole" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 font-bold bg-slate-50">
+              <option value="الزوج">👨 الزوج</option>
+              <option value="الزوجة">👩 الزوجة</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">رابط Google Apps Script (Web App URL)</label>
+          <input type="url" id="cfgScriptUrl" dir="ltr" placeholder="https://script.google.com/macros/s/....../exec" class="w-full border border-teal-500 rounded-xl px-3 py-2 text-left bg-teal-50/30" />
+          <p class="text-[11px] text-slate-500 mt-1 leading-relaxed">
+            ضع هنا نفس الرابط على موبايلك وموبايل زوجتك؛ كل عملية ستُحفظ فوراً داخل ملف Google Sheet في حسابك الشخصي في Google Drive.
+          </p>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">كلمة سر البيت (اختيارية للأمان الإضافي)</label>
+          <input type="text" id="cfgSecretPin" placeholder="مثال: HOME2026" class="w-full border border-slate-300 rounded-xl px-3 py-2" />
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button onclick="saveSetupConfig()" class="flex-1 btn-primary py-3 rounded-xl font-extrabold text-sm">
+          💾 حفظ ومزامنة الآن
+        </button>
+        <button onclick="closeSetupModal()" class="px-4 py-3 rounded-xl border border-slate-300 text-xs font-bold text-slate-600">
+          إغلاق
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastBox" class="fixed top-16 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl z-50 hidden"></div>
+
+  <script>
+    const ARABIC_MONTHS = [
+      { num: 1, name: "يناير (1)" }, { num: 2, name: "فبراير (2)" }, { num: 3, name: "مارس (3)" },
+      { num: 4, name: "أبريل (4)" }, { num: 5, name: "مايو (5)" }, { num: 6, name: "يونيو (6)" },
+      { num: 7, name: "يوليو (7)" }, { num: 8, name: "أغسطس (8)" }, { num: 9, name: "سبتمبر (9)" },
+      { num: 10, name: "أكتوبر (10)" }, { num: 11, name: "نوفمبر (11)" }, { num: 12, name: "ديسمبر (12)" }
+    ];
+
+    const DEFAULT_CATEGORIES = [
+      { name: "فاكهة", unit: "كجم" },
+      { name: "خضار", unit: "كجم" },
+      { name: "لحوم ودواجن", unit: "كجم" },
+      { name: "أسماك", unit: "كجم" },
+      { name: "جبن ومشتقاتها", unit: "جرام" },
+      { name: "ألبان وبيض", unit: "لتر / عبوة" },
+      { name: "بقالة وخزين", unit: "عبوة" },
+      { name: "عطارة وتوابل ومكسرات", unit: "جرام" },
+      { name: "مخبوزات وحلويات", unit: "عدد" },
+      { name: "منظفات وعناية منزلية", unit: "عبوة" },
+      { name: "فواتير نت وأرضي", unit: "فاتورة" },
+      { name: "باقات موبايل وشحن", unit: "باقة" },
+      { name: "فواتير مرافق (كهرباء/مياه/غاز)", unit: "فاتورة" },
+      { name: "توصيل (دليفري)", unit: "طلب" },
+      { name: "مصاريف منزلية أخرى", unit: "عدد" }
+    ];
+
+    const BILL_CATEGORIES = [
+      "فواتير نت وأرضي",
+      "باقات موبايل وشحن",
+      "فواتير مرافق (كهرباء/مياه/غاز)"
+    ];
+
+    const LS_KEYS = {
+      EXPENSES: "hh_expenses_v1",
+      CATEGORIES: "hh_categories_v1",
+      MAX_YEAR: "hh_max_year_v1",
+      CONFIG: "hh_cloud_config_v1",
+      DELETED_IDS: "hh_deleted_ids_v1"
+    };
+
+    let state = {
+      activeMonth: 12,
+      activeYear: 2026,
+      maxYear: 2030,
+      categories: [],
+      expenses: [],
+      deletedIds: [],
+      config: {
+        userName: "",
+        userRole: "الزوج",
+        scriptUrl: "",
+        secretPin: ""
+      }
+    };
+
+    function showToast(msg) {
+      const box = document.getElementById("toastBox");
+      box.textContent = msg;
+      box.classList.remove("hidden");
+      setTimeout(() => box.classList.add("hidden"), 2800);
+    }
+
+    function fmtMoney(val) {
+      const n = Number(val) || 0;
+      return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function loadLocalState() {
+      try {
+        const savedCats = JSON.parse(localStorage.getItem(LS_KEYS.CATEGORIES) || "null");
+        state.categories = Array.isArray(savedCats) && savedCats.length ? savedCats : [...DEFAULT_CATEGORIES];
+
+        const savedExp = JSON.parse(localStorage.getItem(LS_KEYS.EXPENSES) || "[]");
+        state.expenses = Array.isArray(savedExp) ? savedExp : [];
+
+        const savedMaxY = parseInt(localStorage.getItem(LS_KEYS.MAX_YEAR) || "2030", 10);
+        state.maxYear = savedMaxY >= 2030 ? savedMaxY : 2030;
+
+        const savedCfg = JSON.parse(localStorage.getItem(LS_KEYS.CONFIG) || "null");
+        if (savedCfg) state.config = { ...state.config, ...savedCfg };
+
+        const savedDel = JSON.parse(localStorage.getItem(LS_KEYS.DELETED_IDS) || "[]");
+        state.deletedIds = Array.isArray(savedDel) ? savedDel.map(String) : [];
+      } catch (e) {
+        state.categories = [...DEFAULT_CATEGORIES];
+        state.expenses = [];
+      }
+    }
+
+    function saveLocalState() {
+      localStorage.setItem(LS_KEYS.CATEGORIES, JSON.stringify(state.categories));
+      localStorage.setItem(LS_KEYS.EXPENSES, JSON.stringify(state.expenses));
+      localStorage.setItem(LS_KEYS.MAX_YEAR, String(state.maxYear));
+      localStorage.setItem(LS_KEYS.CONFIG, JSON.stringify(state.config));
+      localStorage.setItem(LS_KEYS.DELETED_IDS, JSON.stringify(state.deletedIds));
+    }
+
+    function populateTimelineSelectors() {
+      const mSel = document.getElementById("activeMonthSelect");
+      const ySel = document.getElementById("activeYearSelect");
+      const cmSel = document.getElementById("compMonthSelect");
+      const cySel = document.getElementById("compYearSelect");
+
+      ySel.innerHTML = "";
+      cySel.innerHTML = "";
+      for (let y = 2026; y <= state.maxYear; y++) {
+        ySel.innerHTML += `<option value="${y}">${y}</option>`;
+        cySel.innerHTML += `<option value="${y}">${y}</option>`;
+      }
+      ySel.value = String(state.activeYear);
+
+      // Enforce rule: timeline starts from December 2026 onwards
+      mSel.innerHTML = "";
+      ARABIC_MONTHS.forEach(m => {
+        if (state.activeYear === 2026 && m.num < 12) return;
+        mSel.innerHTML += `<option value="${m.num}">${m.name}</option>`;
+      });
+      if (state.activeYear === 2026) state.activeMonth = 12;
+      mSel.value = String(state.activeMonth);
+
+      // Comparison selectors
+      cmSel.innerHTML = "";
+      ARABIC_MONTHS.forEach(m => {
+        cmSel.innerHTML += `<option value="${m.num}">${m.name}</option>`;
+      });
+
+      // Default previous month for comparison
+      let prevM = state.activeMonth === 1 ? 12 : state.activeMonth - 1;
+      let prevY = state.activeMonth === 1 ? Math.max(2026, state.activeYear - 1) : state.activeYear;
+      if (prevY === 2026) prevM = 12;
+      cmSel.value = String(prevM);
+      cySel.value = String(prevY);
+
+      document.getElementById("nextYearBtnLabel").textContent = String(state.maxYear + 1);
+      syncDateInputToSelectedMonth();
+      updatePeriodBadges();
+    }
+
+    function onTimelineChange() {
+      state.activeYear = parseInt(document.getElementById("activeYearSelect").value, 10);
+      if (state.activeYear === 2026) {
+        state.activeMonth = 12;
+      } else {
+        state.activeMonth = parseInt(document.getElementById("activeMonthSelect").value || "1", 10);
+      }
+      populateTimelineSelectors();
+      refreshAllViews();
+    }
+
+    function addNextYear() {
+      state.maxYear += 1;
+      state.activeYear = state.maxYear;
+      state.activeMonth = 1;
+      saveLocalState();
+      populateTimelineSelectors();
+      refreshAllViews();
+      showToast(`تمت إضافة سنة ${state.maxYear} بنجاح!`);
+    }
+
+    function syncDateInputToSelectedMonth() {
+      const mm = String(state.activeMonth).padStart(2, "0");
+      const today = new Date();
+      let dd = "01";
+      if (today.getFullYear() === state.activeYear && (today.getMonth() + 1) === state.activeMonth) {
+        dd = String(today.getDate()).padStart(2, "0");
+      }
+      document.getElementById("inpDate").value = `${state.activeYear}-${mm}-${dd}`;
+    }
+
+    function updatePeriodBadges() {
+      const mObj = ARABIC_MONTHS.find(x => x.num === state.activeMonth);
+      document.getElementById("activePeriodBadge").textContent = `${mObj ? mObj.name : ""} ${state.activeYear}`;
+    }
+
+    function populateCategorySelectors() {
+      const catSel = document.getElementById("inpCategory");
+      const filterSel = document.getElementById("logCatFilter");
+      const currentVal = catSel.value;
+
+      catSel.innerHTML = "";
+      filterSel.innerHTML = `<option value="ALL">كل البنود</option>`;
+
+      state.categories.forEach(c => {
+        catSel.innerHTML += `<option value="${c.name}">${c.name}</option>`;
+        filterSel.innerHTML += `<option value="${c.name}">${c.name}</option>`;
+      });
+
+      if (currentVal && state.categories.some(c => c.name === currentVal)) {
+        catSel.value = currentVal;
+      }
+      onCategoryChange();
+      renderCategoriesTags();
+    }
+
+    function onCategoryChange() {
+      const selectedCat = document.getElementById("inpCategory").value;
+      const found = state.categories.find(c => c.name === selectedCat);
+      if (found) {
+        document.getElementById("inpUnit").value = found.unit;
+      }
+      recalcLiveUnitPrice();
+    }
+
+    function computeNormalizedUnitPrice(qty, total, unit) {
+      const q = parseFloat(qty);
+      const t = parseFloat(total);
+      if (!q || q <= 0 || isNaN(t) || t < 0) return { price: 0, label: "سعر الوحدة" };
+      if (unit === "جرام") {
+        return { price: (t / q) * 1000, label: "سعر الكيلو الواحد (محسوب من الجرام)" };
+      }
+      if (unit === "كجم") {
+        return { price: t / q, label: "سعر الكيلو الواحد" };
+      }
+      return { price: t / q, label: `سعر الـ (${unit}) الواحد` };
+    }
+
+    function recalcLiveUnitPrice() {
+      const qty = document.getElementById("inpQty").value;
+      const total = document.getElementById("inpTotal").value;
+      const unit = document.getElementById("inpUnit").value;
+      const res = computeNormalizedUnitPrice(qty, total, unit);
+      document.getElementById("unitPriceLabel").textContent = res.label + ":";
+      document.getElementById("liveUnitPriceVal").textContent = fmtMoney(res.price);
+      document.getElementById("unitPriceHint").textContent =
+        unit === "جرام" ? "تم الضرب × 1000 تلقائياً لمعرفة سعر الكيلو" : "يُحسب تلقائياً من الإجمالي ÷ الكمية";
+    }
+
+    async function saveExpenseEntry() {
+      const dateStr = document.getElementById("inpDate").value;
+      const category = document.getElementById("inpCategory").value;
+      let product = document.getElementById("inpProduct").value.trim();
+      const unit = document.getElementById("inpUnit").value;
+      const qty = parseFloat(document.getElementById("inpQty").value);
+      const total = parseFloat(document.getElementById("inpTotal").value);
+      const extraDeliv = parseFloat(document.getElementById("inpExtraDelivery").value || "0");
+      const note = document.getElementById("inpNote").value.trim();
+
+      if (!dateStr) return showToast("⚠️ اختر التاريخ أولاً");
+      if (!product) product = category; // fallback if user leaves product empty on quick bills
+      if (!qty || qty <= 0) return showToast("⚠️ أدخل كمية صحيحة أكبر من صفر");
+      if (isNaN(total) || total <= 0) return showToast("⚠️ أدخل إجمالي المبلغ المدفوع");
+
+      const dtParts = dateStr.split("-");
+      const yearNum = parseInt(dtParts[0], 10);
+      const monthNum = parseInt(dtParts[1], 10);
+
+      const calc = computeNormalizedUnitPrice(qty, total, unit);
+      const addedBy = state.config.userName
+        ? `${state.config.userName} (${state.config.userRole})`
+        : state.config.userRole;
+
+      const newItems = [];
+      const mainEntry = {
+        id: "exp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        date: dateStr,
+        year: yearNum,
+        month: monthNum,
+        product,
+        category,
+        unit,
+        qty,
+        total,
+        unitPrice: Number(calc.price.toFixed(2)),
+        note,
+        addedBy,
+        createdAt: Date.now()
+      };
+      newItems.push(mainEntry);
+
+      if (extraDeliv > 0 && category !== "توصيل (دليفري)") {
+        newItems.push({
+          id: "deliv_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          date: dateStr,
+          year: yearNum,
+          month: monthNum,
+          product: `توصيل (${product})`,
+          category: "توصيل (دليفري)",
+          unit: "طلب",
+          qty: 1,
+          total: extraDeliv,
+          unitPrice: extraDeliv,
+          note: note || "رسوم توصيل مضافة مع الطلب",
+          addedBy,
+          createdAt: Date.now() + 1
+        });
+      }
+
+      // Auto expand maxYear if user entered a future date
+      if (yearNum > state.maxYear) state.maxYear = yearNum;
+      state.activeYear = yearNum;
+      state.activeMonth = monthNum;
+
+      state.expenses.unshift(...newItems);
+      saveLocalState();
+
+      // Clear form fields for next fast entry
+      document.getElementById("inpProduct").value = "";
+      document.getElementById("inpQty").value = "1";
+      document.getElementById("inpTotal").value = "";
+      document.getElementById("inpExtraDelivery").value = "";
+      document.getElementById("inpNote").value = "";
+      recalcLiveUnitPrice();
+
+      populateTimelineSelectors();
+      refreshAllViews();
+      showToast("✅ تم حفظ المصروف بنجاح!");
+
+      // Push to Google Sheet Cloud if configured
+      if (state.config.scriptUrl) {
+        await pushEntriesToCloud(newItems);
+      }
+    }
+
+    async function sendDeleteRequest(id) {
+      const url = `${state.config.scriptUrl}?action=delete&id=${encodeURIComponent(String(id))}&pin=${encodeURIComponent(state.config.secretPin || "")}&t=${Date.now()}`;
+      const resp = await fetch(url, { method: "GET", redirect: "follow" });
+      return await resp.json();
+    }
+
+    async function deleteExpense(id) {
+      if (!confirm("هل تريد حذف هذا المصروف نهائياً؟")) return;
+      const strId = String(id);
+      if (!state.deletedIds.includes(strId)) {
+        state.deletedIds.push(strId);
+      }
+      state.expenses = state.expenses.filter(x => String(x.id) !== strId);
+      saveLocalState();
+      refreshAllViews();
+
+      if (state.config.scriptUrl) {
+        try {
+          setSyncBadge("wait", "جاري الحذف من جوجل شيت...");
+          const resJson = await sendDeleteRequest(strId);
+          if (resJson && resJson.ok) {
+            setSyncBadge("ok", "متصل سحابياً ✓");
+            showToast("🗑️ تم الحذف نهائياً من الشيت والموبايل");
+          } else {
+            setSyncBadge("local", "سيتم الحذف عند المزامنة");
+            showToast("⚠️ تم الحذف محلياً وسيُحذف من الشيت عند المزامنة");
+          }
+        } catch (e) {
+          setSyncBadge("local", "حُذف محلياً (سيُزامن لاحقاً)");
+          showToast("⚠️ تم الحذف محلياً وسيُزامن عند توفر الاتصال");
+        }
+      } else {
+        showToast("🗑️ تم الحذف");
+      }
+    }
+
+    function getMonthExpenses(year, month) {
+      return state.expenses.filter(x => Number(x.year) === Number(year) && Number(x.month) === Number(month));
+    }
+
+    function refreshAllViews() {
+      updateHeaderIdentity();
+      renderQuickDashboardAndRecent();
+      renderAnalytics();
+      renderProductRadar();
+      renderFullLog();
+    }
+
+    function renderQuickDashboardAndRecent() {
+      const list = getMonthExpenses(state.activeYear, state.activeMonth);
+      const totalSpent = list.reduce((s, x) => s + (Number(x.total) || 0), 0);
+      const delivSpent = list
+        .filter(x => x.category === "توصيل (دليفري)")
+        .reduce((s, x) => s + (Number(x.total) || 0), 0);
+
+      document.getElementById("quickTotalMonth").textContent = fmtMoney(totalSpent);
+      document.getElementById("quickDeliveryMonth").textContent = fmtMoney(delivSpent);
+      document.getElementById("quickCountMonth").textContent = String(list.length);
+
+      const container = document.getElementById("recentListContainer");
+      const recent = [...list].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 5);
+      if (!recent.length) {
+        container.innerHTML = `<div class="text-center text-slate-400 py-4 text-xs">لا توجد مصاريف مسجلة في هذا الشهر بعد</div>`;
+        return;
+      }
+      container.innerHTML = recent.map(item => renderExpenseCardHTML(item)).join("");
+    }
+
+    function renderExpenseCardHTML(item) {
+      const isDeliv = item.category === "توصيل (دليفري)";
+      return `
+        <div class="p-3 rounded-xl border ${isDeliv ? 'bg-amber-50/60 border-amber-200' : 'bg-slate-50 border-slate-200'} flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-extrabold text-slate-900 text-sm">${escapeHtml(item.product)}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-md font-bold ${isDeliv ? 'bg-amber-200 text-amber-900' : 'bg-teal-100 text-teal-800'}">${escapeHtml(item.category)}</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
+              <span>📅 ${escapeHtml(item.date)}</span>
+              <span>⚖️ الكمية: <strong>${item.qty} ${escapeHtml(item.unit)}</strong></span>
+              <span>🏷️ سعر الكيلو/الوحدة: <strong>${fmtMoney(item.unitPrice)}</strong></span>
+              ${item.addedBy ? `<span>👤 ${escapeHtml(item.addedBy)}</span>` : ""}
+              ${item.note ? `<span>📝 ${escapeHtml(item.note)}</span>` : ""}
+            </div>
+          </div>
+          <div class="text-left flex flex-col items-end gap-1">
+            <span class="font-extrabold text-sm text-slate-900">${fmtMoney(item.total)}</span>
+            <button onclick="deleteExpense('${item.id}')" class="text-[11px] text-rose-600 hover:underline font-bold">حذف</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAnalytics() {
+      const curList = getMonthExpenses(state.activeYear, state.activeMonth);
+      const compM = parseInt(document.getElementById("compMonthSelect").value || "12", 10);
+      const compY = parseInt(document.getElementById("compYearSelect").value || "2026", 10);
+      const prevList = getMonthExpenses(compY, compM);
+
+      const curTotal = curList.reduce((s, x) => s + Number(x.total || 0), 0);
+      const prevTotal = prevList.reduce((s, x) => s + Number(x.total || 0), 0);
+
+      document.getElementById("kpiTotalSpent").textContent = fmtMoney(curTotal);
+
+      const momEl = document.getElementById("kpiMoMChange");
+      if (prevTotal > 0) {
+        const diff = curTotal - prevTotal;
+        const pct = ((diff / prevTotal) * 100).toFixed(1);
+        momEl.textContent = `${diff >= 0 ? '▲ زيادة' : '▼ توفير'} ${fmtMoney(Math.abs(diff))} (${pct}%) عن شهر المقارنة`;
+        momEl.className = `text-xs font-bold mt-1 ${diff > 0 ? 'text-rose-600' : 'text-emerald-600'}`;
+      } else {
+        momEl.textContent = "لا توجد بيانات في شهر المقارنة";
+        momEl.className = "text-xs font-bold mt-1 text-slate-400";
+      }
+
+      // Group by category
+      const catTotals = {};
+      const prevCatTotals = {};
+      state.categories.forEach(c => { catTotals[c.name] = 0; prevCatTotals[c.name] = 0; });
+      curList.forEach(x => { catTotals[x.category] = (catTotals[x.category] || 0) + Number(x.total || 0); });
+      prevList.forEach(x => { prevCatTotals[x.category] = (prevCatTotals[x.category] || 0) + Number(x.total || 0); });
+
+      const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+      if (sortedCats.length && sortedCats[0][1] > 0) {
+        document.getElementById("kpiTopCategory").textContent = sortedCats[0][0];
+        document.getElementById("kpiTopCategoryVal").textContent = `${fmtMoney(sortedCats[0][1])} (${((sortedCats[0][1] / curTotal) * 100).toFixed(1)}%)`;
+      } else {
+        document.getElementById("kpiTopCategory").textContent = "-";
+        document.getElementById("kpiTopCategoryVal").textContent = "0.00";
+      }
+
+      // Delivery KPI
+      const delivItems = curList.filter(x => x.category === "توصيل (دليفري)");
+      const delivSum = delivItems.reduce((s, x) => s + Number(x.total || 0), 0);
+      document.getElementById("kpiDeliveryTotal").textContent = fmtMoney(delivSum);
+      document.getElementById("kpiDeliveryCount").textContent = `${delivItems.length} طلبات (${curTotal > 0 ? ((delivSum / curTotal) * 100).toFixed(1) : 0}%)`;
+
+      // Bills KPI + Partner split
+      const billsSum = curList
+        .filter(x => BILL_CATEGORIES.includes(x.category))
+        .reduce((s, x) => s + Number(x.total || 0), 0);
+      document.getElementById("kpiBillsTotal").textContent = fmtMoney(billsSum);
+
+      const husbandSum = curList.filter(x => (x.addedBy || "").includes("الزوج") && !(x.addedBy || "").includes("الزوجة")).reduce((s, x) => s + Number(x.total || 0), 0);
+      const wifeSum = curList.filter(x => (x.addedBy || "").includes("الزوجة")).reduce((s, x) => s + Number(x.total || 0), 0);
+      document.getElementById("kpiByPartner").textContent = `الزوج: ${fmtMoney(husbandSum)} | الزوجة: ${fmtMoney(wifeSum)}`;
+
+      // Category bars
+      const barsDiv = document.getElementById("categoryBreakdownList");
+      const activeCats = sortedCats.filter(([, val]) => val > 0);
+      if (!activeCats.length) {
+        barsDiv.innerHTML = `<div class="text-xs text-slate-400 text-center py-3">لا توجد مصاريف لعرض التوزيع</div>`;
+      } else {
+        barsDiv.innerHTML = activeCats.map(([cName, val]) => {
+          const pct = curTotal > 0 ? (val / curTotal) * 100 : 0;
+          return `
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1">
+                <span>${escapeHtml(cName)}</span>
+                <span>${fmtMoney(val)} (${pct.toFixed(1)}%)</span>
+              </div>
+              <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                <div class="bg-teal-600 h-2.5 rounded-full" style="width:${Math.min(100, pct)}%"></div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      // Comparison Table
+      const allCatNames = Array.from(new Set([...Object.keys(catTotals), ...Object.keys(prevCatTotals)]));
+      const tbody = document.getElementById("comparisonTableBody");
+      tbody.innerHTML = allCatNames
+        .filter(c => (catTotals[c] || 0) > 0 || (prevCatTotals[c] || 0) > 0)
+        .map(c => {
+          const v1 = catTotals[c] || 0;
+          const v2 = prevCatTotals[c] || 0;
+          const diff = v1 - v2;
+          const diffColor = diff > 0 ? "text-rose-600 font-bold" : diff < 0 ? "text-emerald-600 font-bold" : "text-slate-400";
+          return `
+            <tr>
+              <td class="p-2 font-bold text-slate-800">${escapeHtml(c)}</td>
+              <td class="p-2 text-center font-bold">${fmtMoney(v1)}</td>
+              <td class="p-2 text-center text-slate-600">${fmtMoney(v2)}</td>
+              <td class="p-2 text-center ${diffColor}">${diff > 0 ? "+" : ""}${fmtMoney(diff)}</td>
+            </tr>
+          `;
+        }).join("") || `<tr><td colspan="4" class="p-3 text-center text-slate-400">لا توجد بيانات للمقارنة بعد</td></tr>`;
+    }
+
+    function renderProductRadar() {
+      const q = (document.getElementById("radarSearch").value || "").trim().toLowerCase();
+      const map = {};
+      state.expenses.forEach(x => {
+        const key = (x.product || "").trim();
+        if (!key) return;
+        if (q && !key.toLowerCase().includes(q)) return;
+        if (!map[key]) {
+          map[key] = { name: key, unit: x.unit, count: 0, qtySum: 0, unitPrices: [] };
+        }
+        map[key].count += 1;
+        map[key].qtySum += Number(x.qty || 0);
+        if (x.unitPrice > 0) map[key].unitPrices.push(Number(x.unitPrice));
+      });
+
+      const rows = Object.values(map).sort((a, b) => b.count - a.count).slice(0, 25);
+      const tbody = document.getElementById("productRadarBody");
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="p-3 text-center text-slate-400">سجّل مشترياتك ليظهر متوسط سعر الكيلو لكل سلعة</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(r => {
+        const avg = r.unitPrices.length ? r.unitPrices.reduce((s, v) => s + v, 0) / r.unitPrices.length : 0;
+        const max = r.unitPrices.length ? Math.max(...r.unitPrices) : 0;
+        return `
+          <tr>
+            <td class="p-2 font-bold text-slate-800">${escapeHtml(r.name)}</td>
+            <td class="p-2 text-center">${r.count}</td>
+            <td class="p-2 text-center">${Number(r.qtySum.toFixed(2))} ${escapeHtml(r.unit)}</td>
+            <td class="p-2 text-center font-extrabold text-teal-700">${fmtMoney(avg)}</td>
+            <td class="p-2 text-center text-rose-600 font-bold">${fmtMoney(max)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderFullLog() {
+      const q = (document.getElementById("logSearchInput").value || "").trim().toLowerCase();
+      const catF = document.getElementById("logCatFilter").value || "ALL";
+      let list = getMonthExpenses(state.activeYear, state.activeMonth);
+
+      if (catF !== "ALL") list = list.filter(x => x.category === catF);
+      if (q) {
+        list = list.filter(x =>
+          (x.product || "").toLowerCase().includes(q) ||
+          (x.note || "").toLowerCase().includes(q) ||
+          (x.addedBy || "").toLowerCase().includes(q)
+        );
+      }
+
+      const sum = list.reduce((s, x) => s + Number(x.total || 0), 0);
+      const avgUnit = list.length ? list.reduce((s, x) => s + Number(x.unitPrice || 0), 0) / list.length : 0;
+      document.getElementById("filteredSummaryBar").innerHTML = `
+        <span>إجمالي المعروض: <strong>${fmtMoney(sum)}</strong></span>
+        <span>العمليات: <strong>${list.length}</strong></span>
+        <span>متوسط الوحدة: <strong>${fmtMoney(avgUnit)}</strong></span>
+      `;
+
+      const container = document.getElementById("fullLogContainer");
+      const sorted = [...list].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      container.innerHTML = sorted.length
+        ? sorted.map(item => renderExpenseCardHTML(item)).join("")
+        : `<div class="card p-6 text-center text-xs text-slate-400">لا توجد نتائج مطابقة في هذا الشهر</div>`;
+    }
+
+    function addCustomCategory() {
+      const name = document.getElementById("newCatName").value.trim();
+      const unit = document.getElementById("newCatUnit").value;
+      if (!name) return showToast("⚠️ اكتب اسم البند الجديد");
+      if (state.categories.some(c => c.name === name)) return showToast("⚠️ هذا البند موجود بالفعل");
+
+      state.categories.push({ name, unit });
+      saveLocalState();
+      document.getElementById("newCatName").value = "";
+      populateCategorySelectors();
+      showToast("✅ تمت إضافة البند بنجاح");
+    }
+
+    function renderCategoriesTags() {
+      const box = document.getElementById("categoriesTagsList");
+      box.innerHTML = state.categories.map(c =>
+        `<span class="text-[11px] bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-lg font-semibold text-slate-700">${escapeHtml(c.name)} (${escapeHtml(c.unit)})</span>`
+      ).join("");
+    }
+
+    function switchTab(tabName) {
+      ["add", "analytics", "log", "settings"].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tabName);
+        const navBtn = document.getElementById(`nav-${t}`);
+        if (t === tabName) {
+          navBtn.classList.add("tab-active");
+          navBtn.classList.remove("text-slate-500");
+        } else {
+          navBtn.classList.remove("tab-active");
+          navBtn.classList.add("text-slate-500");
+        }
+      });
+      refreshAllViews();
+    }
+
+    // Cloud Sync via Personal Google Apps Script Web App
+    function openSetupModal() {
+      document.getElementById("cfgUserName").value = state.config.userName || "";
+      document.getElementById("cfgUserRole").value = state.config.userRole || "الزوج";
+      document.getElementById("cfgScriptUrl").value = state.config.scriptUrl || "";
+      document.getElementById("cfgSecretPin").value = state.config.secretPin || "";
+      const modal = document.getElementById("setupModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeSetupModal() {
+      const modal = document.getElementById("setupModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    async function saveSetupConfig() {
+      state.config.userName = document.getElementById("cfgUserName").value.trim();
+      state.config.userRole = document.getElementById("cfgUserRole").value;
+      state.config.scriptUrl = document.getElementById("cfgScriptUrl").value.trim();
+      state.config.secretPin = document.getElementById("cfgSecretPin").value.trim();
+      saveLocalState();
+      closeSetupModal();
+      updateHeaderIdentity();
+      if (state.config.scriptUrl) {
+        await syncNow(true);
+      } else {
+        showToast("تم حفظ الإعدادات محلياً");
+      }
+    }
+
+    function updateHeaderIdentity() {
+      const banner = document.getElementById("cloudBanner");
+      const sub = document.getElementById("userSubtitle");
+      const labelName = state.config.userName ? `${state.config.userName} (${state.config.userRole})` : state.config.userRole;
+
+      if (state.config.scriptUrl) {
+        banner.classList.add("hidden");
+        sub.textContent = `👤 مسجل باسم: ${labelName} | متصل بـ Google Sheet المشترك`;
+      } else {
+        banner.classList.remove("hidden");
+        sub.textContent = `👤 ${labelName} | وضع الحفظ على الموبايل فقط`;
+        setSyncBadge("local", "حفظ محلي");
+      }
+    }
+
+    function setSyncBadge(mode, text) {
+      const b = document.getElementById("syncStatusBadge");
+      b.textContent = text;
+      b.className = "text-[11px] px-2 py-0.5 rounded-full font-bold " +
+        (mode === "ok" ? "badge-sync-ok" : mode === "wait" ? "badge-sync-wait" : "badge-sync-local");
+    }
+
+    async function pushEntriesToCloud(entries) {
+      if (!state.config.scriptUrl) return;
+      try {
+        setSyncBadge("wait", "جاري المزامنة...");
+        await fetch(state.config.scriptUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "addBatch",
+            pin: state.config.secretPin,
+            items: entries
+          })
+        });
+        await syncNow(false);
+      } catch (err) {
+        setSyncBadge("local", "محفوظ بالهاتف (في انتظار النت)");
+      }
+    }
+
+    async function syncNow(showMessage) {
+      if (!state.config.scriptUrl) {
+        if (showMessage) openSetupModal();
+        return;
+      }
+      try {
+        setSyncBadge("wait", "يتصل بجوجل شيت...");
+        const url = `${state.config.scriptUrl}?action=list&pin=${encodeURIComponent(state.config.secretPin || "")}&t=${Date.now()}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data && Array.isArray(data.items)) {
+          const cloudDeletedIds = Array.isArray(data.deletedIds) ? data.deletedIds.map(String) : [];
+          state.deletedIds = Array.from(new Set([...state.deletedIds.map(String), ...cloudDeletedIds]));
+
+          // Retry any pending deletions in cloud so the row is removed from Expenses sheet too
+          for (const delId of [...state.deletedIds]) {
+            try {
+              await sendDeleteRequest(delId);
+            } catch (errDel) {
+              // Keep in state.deletedIds so it still stays hidden locally and retries later
+            }
+          }
+
+          const deletedSet = new Set(state.deletedIds.map(String));
+          const cleanCloudItems = data.items.filter(x => !deletedSet.has(String(x.id)));
+          const cloudIds = new Set(cleanCloudItems.map(x => String(x.id)));
+          const localOnly = state.expenses.filter(x => !cloudIds.has(String(x.id)) && !deletedSet.has(String(x.id)));
+
+          if (localOnly.length > 0) {
+            await fetch(state.config.scriptUrl, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({ action: "addBatch", pin: state.config.secretPin, items: localOnly })
+            });
+          }
+          state.expenses = [...localOnly, ...cleanCloudItems];
+          state.expenses.forEach(x => {
+            if (Number(x.year) > state.maxYear) state.maxYear = Number(x.year);
+          });
+          saveLocalState();
+          populateTimelineSelectors();
+          refreshAllViews();
+          setSyncBadge("ok", "متصل سحابياً ✓");
+          if (showMessage) showToast("✅ تمت المزامنة مع شيت البيت بنجاح!");
+        }
+      } catch (err) {
+        setSyncBadge("local", "تعذر الاتصال السحابي");
+        if (showMessage) showToast("⚠️ تأكد من رابط Google Script وصلاحية Anyone");
+      }
+    }
+
+    function exportCSV() {
+      if (!state.expenses.length) return showToast("لا توجد بيانات لتصديرها بعد");
+      const headers = ["التاريخ", "السنة", "الشهر", "اسم المنتج", "التصنيف", "الوحدة", "الكمية", "إجمالي المدفوع", "سعر الكيلو/الوحدة", "المسجل", "ملاحظات"];
+      const rows = state.expenses.map(x => [
+        x.date, x.year, x.month, `"${(x.product || "").replace(/"/g, '""')}"`,
+        `"${(x.category || "").replace(/"/g, '""')}"`, `"${x.unit || ""}"`,
+        x.qty, x.total, x.unitPrice, `"${x.addedBy || ""}"`, `"${(x.note || "").replace(/"/g, '""')}"`
+      ].join(","));
+      const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `مصاريف_البيت_${state.activeYear}_${state.activeMonth}.csv`;
+      a.click();
+    }
+
+    function loadDemoData() {
+      const demo = [
+        { id: "d1", date: "2026-12-02", year: 2026, month: 12, product: "تفاح أحمر", category: "فاكهة", unit: "كجم", qty: 2.5, total: 150, unitPrice: 60, note: "سوق الفاكهة", addedBy: "الزوج", createdAt: Date.now() - 50000 },
+        { id: "d2", date: "2026-12-03", year: 2026, month: 12, product: "لحمة بلدي", category: "لحوم ودواجن", unit: "كجم", qty: 2, total: 820, unitPrice: 410, note: "جزارة الأمانة", addedBy: "الزوج", createdAt: Date.now() - 40000 },
+        { id: "d3", date: "2026-12-03", year: 2026, month: 12, product: "توصيل (لحمة بلدي)", category: "توصيل (دليفري)", unit: "طلب", qty: 1, total: 30, unitPrice: 30, note: "دليفري", addedBy: "الزوج", createdAt: Date.now() - 39000 },
+        { id: "d4", date: "2026-12-05", year: 2026, month: 12, product: "جبنة رومي قديمة", category: "جبن ومشتقاتها", unit: "جرام", qty: 500, total: 160, unitPrice: 320, note: "بالجرام -> حسب الكيلو 320", addedBy: "الزوجة", createdAt: Date.now() - 30000 },
+        { id: "d5", date: "2026-12-10", year: 2026, month: 12, product: "فاتورة إنترنت منزلي", category: "فواتير نت وأرضي", unit: "فاتورة", qty: 1, total: 350, unitPrice: 350, note: "اشتراك ديسمبر", addedBy: "الزوج", createdAt: Date.now() - 20000 }
+      ];
+      state.expenses.unshift(...demo);
+      state.activeYear = 2026;
+      state.activeMonth = 12;
+      saveLocalState();
+      populateTimelineSelectors();
+      refreshAllViews();
+      switchTab("analytics");
+      showToast("تم تحميل بيانات تجريبية لشهر ديسمبر 2026");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Initialize App
+    (function init() {
+      loadLocalState();
+      populateTimelineSelectors();
+      populateCategorySelectors();
+      refreshAllViews();
+      if (state.config.scriptUrl) {
+        syncNow(false);
+        // Auto refresh every 45 seconds when app is open
+        setInterval(() => syncNow(false), 45000);
+      }
+    })();
+  </script>
+</body>
+</html>
